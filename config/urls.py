@@ -11,6 +11,8 @@ from drf_spectacular.views import (
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
+    path("api/player/", include("players.urls")),
+    path("api/rooms/", include("games.urls")),
     
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
 
