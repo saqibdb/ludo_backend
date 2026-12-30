@@ -2,6 +2,16 @@ from django.conf import settings
 from django.db import models
 
 
+class Player(models.Model):
+    email = models.CharField(max_length=254)
+    username = models.CharField(max_length=32)
+    sec = models.CharField(max_length=100, unique=True)
+    deviceid = models.CharField(max_length=255)
+
+    def __str__(self):
+        return self.username
+
+
 class PlayerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="player_profile")
     username = models.CharField(max_length=32, unique=True)

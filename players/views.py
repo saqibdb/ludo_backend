@@ -1,14 +1,27 @@
 from rest_framework import generics
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import PlayerProfile
-from .serializers import PlayerProfileSerializer, PublicPlayerSerializer
+from .models import Player, PlayerProfile
+from .serializers import PlayerProfileSerializer, PlayerSerializer, PublicPlayerSerializer
 
 
 def get_profile(user):
     return PlayerProfile.objects.get_or_create(user=user, defaults={"username": f"player_{user.pk}"})[0]
+
+
+class PlayerCreateView(generics.CreateAPIView):
+    serializer_class = PlayerSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+
+class PlayerUpdateView(generics.UpdateAPIView):
+    serializer_class = PlayerSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    queryset = Player.objects.all()
 
 
 class MyProfileView(generics.RetrieveUpdateAPIView):
