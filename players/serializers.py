@@ -3,7 +3,7 @@ import re
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import Player, PlayerProfile
+from .models import Player
 
 GUEST_USERNAME_START = 1000
 GUEST_USERNAME_RE = re.compile(r"^guest(\d+)$")
@@ -19,19 +19,6 @@ def next_guest_username():
     return f"guest{max(highest + 1, GUEST_USERNAME_START)}"
 
 
-class PlayerProfileSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(source="user_id", read_only=True)
-    date_joined = serializers.DateTimeField(source="user.date_joined", read_only=True)
-
-    class Meta:
-        model = PlayerProfile
-        fields = ("id", "username", "avatar", "date_joined", "games_played", "games_won", "games_lost")
-        read_only_fields = ("games_played", "games_won", "games_lost")
-
-    def validate_username(self, value):
-        if re.fullmatch(r"player_[0-9]+", value) and value != self.instance.username:
-            raise serializers.ValidationError("This name is reserved for generated profiles.")
-        return value
 
 
 class PlayerSerializer(serializers.ModelSerializer):
@@ -72,6 +59,3 @@ class PlayerSerializer(serializers.ModelSerializer):
             return Player.objects.create(**validated_data)
 
 
-class PublicPlayerSerializer(PlayerProfileSerializer):
-    class Meta(PlayerProfileSerializer.Meta):
-        read_only_fields = PlayerProfileSerializer.Meta.fields
