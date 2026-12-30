@@ -12,6 +12,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.urls")),
     path("api/player/", include("players.urls")),
+    path("api/lobbies/", include("players.lobby_urls")),
+    path("api/matches/", include("players.match_urls")),
     
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
 

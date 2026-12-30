@@ -59,6 +59,10 @@ def seat_field():
     return models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(4)])
 
 
+def lobby_seat_field():
+    return models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(3)])
+
+
 class Lobby(UUIDModel):
     class Status(models.TextChoices):
         WAITING = "WAITING", "Waiting"
@@ -101,7 +105,7 @@ class LobbyPlayer(UUIDModel):
 
     lobby = models.ForeignKey(Lobby, on_delete=models.PROTECT, related_name="lobby_players")
     player = models.ForeignKey(Player, on_delete=models.PROTECT, related_name="lobby_memberships")
-    seat_number = seat_field()
+    seat_number = lobby_seat_field()
     color = models.CharField(max_length=8, choices=Color.choices)
     is_ready = models.BooleanField(default=False)
     connection_status = models.CharField(max_length=16, choices=ConnectionStatus.choices, default=ConnectionStatus.DISCONNECTED)
@@ -113,7 +117,7 @@ class LobbyPlayer(UUIDModel):
             models.UniqueConstraint(fields=("lobby", "player"), name="unique_lobby_player"),
             models.UniqueConstraint(fields=("lobby", "seat_number"), name="unique_lobby_seat"),
             models.UniqueConstraint(fields=("lobby", "color"), name="unique_lobby_color"),
-            range_check("seat_number", 1, 4, "lobby_seat_range"),
+            range_check("seat_number", 0, 3, "lobby_seat_range"),
         ]
         ordering = ("seat_number",)
 
@@ -166,7 +170,7 @@ class MatchPlayer(UUIDModel):
     match = models.ForeignKey(Match, on_delete=models.PROTECT, related_name="match_players")
     user = models.ForeignKey(Player, on_delete=models.PROTECT, related_name="match_participations")
     color = models.CharField(max_length=8, choices=Color.choices)
-    seat_number = seat_field()
+    seat_number = lobby_seat_field()
     is_active = models.BooleanField(default=True)
     is_winner = models.BooleanField(default=False)
     tokens_finished = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(4)])
@@ -179,7 +183,7 @@ class MatchPlayer(UUIDModel):
             models.UniqueConstraint(fields=("match", "user"), name="unique_match_user"),
             models.UniqueConstraint(fields=("match", "seat_number"), name="unique_match_seat"),
             models.UniqueConstraint(fields=("match", "color"), name="unique_match_color"),
-            range_check("seat_number", 1, 4, "match_seat_range"),
+            range_check("seat_number", 0, 3, "match_seat_range"),
             range_check("tokens_finished", 0, 4, "match_finished_tokens_range"),
         ]
         ordering = ("seat_number",)
