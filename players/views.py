@@ -1,4 +1,4 @@
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,6 +15,19 @@ class PlayerCreateView(generics.CreateAPIView):
     serializer_class = PlayerSerializer
     permission_classes = [AllowAny]
     authentication_classes = []
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        player = serializer.save()
+        return Response(
+            {
+                "playerid": player.id,
+                "username": player.username,
+                "deviceid": player.deviceid,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class PlayerUpdateView(generics.UpdateAPIView):
