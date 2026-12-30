@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Lobby, LobbyPlayer, Player
+from .models import Lobby, LobbyPlayer, Match, Player
 
 
 @admin.register(Player)
@@ -23,3 +23,11 @@ class LobbyPlayerAdmin(admin.ModelAdmin):
     list_filter = ("is_ready", "connection_status")
     search_fields = ("lobby__share_code", "player__username")
     list_select_related = ("lobby", "player")
+
+
+@admin.register(Match)
+class MatchAdmin(admin.ModelAdmin):
+    list_display = ("id", "lobby", "status", "current_turn", "winner")
+    list_filter = ("status", "current_turn")
+    search_fields = ("lobby__share_code", "winner__username")
+    list_select_related = ("lobby", "winner")

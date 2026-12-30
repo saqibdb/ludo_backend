@@ -51,3 +51,26 @@ class LobbyPlayer(models.Model):
 
     def __str__(self):
         return f"{self.lobby_id} / {self.player_id}"
+
+
+class Match(models.Model):
+    class Status(models.TextChoices):
+        PLAYING = "playing", "Playing"
+        FINISHED = "finished", "Finished"
+
+    lobby = models.ForeignKey(Lobby, on_delete=models.CASCADE, related_name="matches")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PLAYING)
+    current_turn = models.PositiveSmallIntegerField(
+        choices=[(turn, str(turn)) for turn in range(1, 5)],
+        default=1,
+    )
+    winner = models.ForeignKey(
+        Player,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="won_matches",
+    )
+
+    def __str__(self):
+        return f"Match {self.pk} in lobby {self.lobby_id}"
