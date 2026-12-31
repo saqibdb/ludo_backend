@@ -28,6 +28,7 @@ from .match_serializers import MatchSnapshotSerializer
 
 
 
+
 class LobbyPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = "page_size"
@@ -96,52 +97,7 @@ class LobbyReadyView(ResponseFormatMixin, APIView):
         lobby = set_lobby_ready(lobby_id, **serializer.validated_data)
         return success_response(LobbyDetailSerializer(lobby).data, "Readiness updated.")
 
-class LobbySettingsView(ResponseFormatMixin, APIView):
-    def patch(self, request, lobby_id):
-        serializer = LobbySettingsSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
 
-        data = serializer.validated_data
-        player = data["player"]
-
-        with transaction.atomic():
-            lobby = Lobby.objects.select_for_update().get(pk=lobby_id)
-
-            # Only the lobby host can change settings.
-            if lobby.host_id != player.pk:
-                raise PermissionDenied("Only the lobby host can update settings.")
-
-            if lobby.status != Lobby.Status.WAITING:
-                raise GameStateConflict("Settings can only be changed while waiting.")
-
-            current_count = lobby.lobby_players.count()
-            new_max_players = data.get("max_players", lobby.max_players)
-
-            if new_max_players < current_count:
-                raise GameStateConflict(
-                    "Maximum players cannot be lower than current membership."
-                )
-
-            if "lobby_type" in data:
-                lobby.lobby_type = data["lobby_type"]
-
-            if "max_players" in data:
-                lobby.max_players = new_max_players
-
-            if "settings" in data:
-                lobby.settings = merge_game_settings(
-                    lobby.settings,
-                    data["settings"],
-                )
-
-            lobby.save(
-                update_fields=("lobby_type", "max_players", "settings")
-            )
-
-        return success_response(
-            LobbyDetailSerializer(lobby).data,
-            "Lobby settings updated successfully.",
-        )
 
 class LobbyStartView(ResponseFormatMixin, APIView):
     def post(self, request, lobby_id):
@@ -179,4 +135,59 @@ class LobbyStartView(ResponseFormatMixin, APIView):
             MatchSnapshotSerializer(match).data,
             message,
             status_code=status.HTTP_201_CREATED,
+        )
+
+class LobbySettingsView(ResponseFormatMixin, APIView):
+    def patch(self, request, lobby_id):
+        serializer = LobbySettingsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        data = serializer.validated_data
+        player = data["player"]
+
+        with transaction.atomic():
+            lobby = Lobby.objects.select_for_update().get(pk=lobby_id)
+
+            if lobby.host_id != player.pk:
+                raise PermissionDenied(
+                    "Only the lobby host can update settings."
+                )
+
+            if lobby.status != Lobby.Status.WAITING:
+                raise GameStateConflict(
+                    "Settings can only be changed while waiting."
+                )
+
+            current_count = lobby.lobby_players.count()
+            new_max_players = data.get(
+                "max_players", lobby.max_players
+            )
+
+            if new_max_players < current_count:
+                raise GameStateConflict(
+                    "Maximum players cannot be lower than current membership."
+                )
+
+            if "lobby_type" in data:
+                lobby.lobby_type = data["lobby_type"]
+
+            if "max_players" in data:
+                lobby.max_players = new_max_players
+
+            if "settings" in data:
+                lobby.settings = merge_game_settings(
+                    lobby.settings, data["settings"]
+                )
+
+            lobby.save(
+                update_fields=[
+                    "lobby_type",
+                    "max_players",
+                    "settings",
+                ]
+            )
+
+        return success_response(
+            LobbyDetailSerializer(lobby).data,
+            "Lobby settings updated successfully."
         )
