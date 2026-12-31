@@ -1,4 +1,5 @@
-from rest_framework import status
+from drf_spectacular.utils import OpenApiExample, extend_schema, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -42,6 +43,31 @@ class LobbyPagination(PageNumberPagination):
 
 
 class LobbyCreateView(ResponseFormatMixin, APIView):
+    @extend_schema(
+        request=LobbyCreateSerializer,
+        responses={
+            201: inline_serializer(
+                name="LobbyCreateResponse",
+                fields={
+                    "success": serializers.BooleanField(),
+                    "message": serializers.CharField(),
+                    "data": LobbyDetailSerializer(),
+                },
+            ),
+        },
+        examples=[
+            OpenApiExample(
+                "Create a public lobby",
+                value={
+                    "player_id": 1,
+                    "lobby_type": "PUBLIC",
+                    "max_players": 4,
+                    "settings": {"turn_timeout": 30, "disconnect_timeout": 120},
+                },
+                request_only=True,
+            ),
+        ],
+    )
     def post(self, request):
         serializer = LobbyCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
