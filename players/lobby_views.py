@@ -14,6 +14,7 @@ from .lobby_serializers import (
     PlayerReferenceSerializer, PublicLobbySerializer,LobbySettingsSerializer,
 )
 from .models import Lobby, Match
+from .openapi import PAGINATION_QUERY, PLAYER_QUERY, envelope, error_responses
 from .services import (
     create_lobby,
     join_lobby,
@@ -46,14 +47,8 @@ class LobbyCreateView(ResponseFormatMixin, APIView):
     @extend_schema(
         request=LobbyCreateSerializer,
         responses={
-            201: inline_serializer(
-                name="LobbyCreateResponse",
-                fields={
-                    "success": serializers.BooleanField(),
-                    "message": serializers.CharField(),
-                    "data": LobbyDetailSerializer(),
-                },
-            ),
+            201: envelope("LobbyCreateResponse", LobbyDetailSerializer()),
+            **error_responses(400, 500),
         },
         examples=[
             OpenApiExample(
@@ -77,6 +72,11 @@ class LobbyCreateView(ResponseFormatMixin, APIView):
 
 
 class PublicLobbyListView(ResponseFormatMixin, APIView):
+    @extend_schema(
+        parameters=[PLAYER_QUERY, *PAGINATION_QUERY],
+        responses={200: envelope("PublicLobbyListResponse", PublicLobbySerializer(many=True), paginated=True),
+                   **error_responses(400, 404, 500)},
+    )
     def get(self, request):
         player = PlayerReferenceSerializer(data=request.query_params)
         player.is_valid(raise_exception=True)
@@ -93,12 +93,18 @@ class PublicLobbyListView(ResponseFormatMixin, APIView):
 
 
 class PublicLobbyDetailView(ResponseFormatMixin, APIView):
+    @extend_schema(responses={
+        200: envelope("LobbyDetailResponse", LobbyDetailSerializer()), **error_responses(404, 500),
+    })
     def get(self, request, lobby_id):
         lobby = Lobby.objects.get(pk=lobby_id, lobby_type=Lobby.LobbyType.PUBLIC)
         return success_response(LobbyDetailSerializer(lobby).data, "Lobby retrieved successfully.")
 
 
 class LobbyJoinView(ResponseFormatMixin, APIView):
+    @extend_schema(request=LobbyJoinSerializer, responses={
+        200: envelope("LobbyJoinResponse", LobbyDetailSerializer()), **error_responses(400, 404, 409, 500),
+    })
     def post(self, request):
         serializer = LobbyJoinSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -108,6 +114,13 @@ class LobbyJoinView(ResponseFormatMixin, APIView):
 
 
 class LobbyLeaveView(ResponseFormatMixin, APIView):
+    @extend_schema(request=PlayerReferenceSerializer, responses={
+        200: envelope("LobbyLeaveResponse", inline_serializer(
+            name="LobbyLeaveResult",
+            fields={"lobby_id": serializers.UUIDField(), "status": serializers.CharField(),
+                    "host_id": serializers.IntegerField()},
+        )), **error_responses(400, 404, 409, 500),
+    })
     def post(self, request, lobby_id):
         serializer = PlayerReferenceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -117,6 +130,9 @@ class LobbyLeaveView(ResponseFormatMixin, APIView):
 
 
 class LobbyReadyView(ResponseFormatMixin, APIView):
+    @extend_schema(request=LobbyReadySerializer, responses={
+        200: envelope("LobbyReadyResponse", LobbyDetailSerializer()), **error_responses(400, 404, 409, 500),
+    })
     def post(self, request, lobby_id):
         serializer = LobbyReadySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -126,6 +142,9 @@ class LobbyReadyView(ResponseFormatMixin, APIView):
 
 
 class LobbyStartView(ResponseFormatMixin, APIView):
+    @extend_schema(request=PlayerReferenceSerializer, responses={
+        201: envelope("LobbyStartResponse", MatchSnapshotSerializer()), **error_responses(400, 403, 404, 409, 500),
+    })
     def post(self, request, lobby_id):
         serializer = PlayerReferenceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -164,6 +183,12 @@ class LobbyStartView(ResponseFormatMixin, APIView):
         )
 
 class LobbySettingsView(ResponseFormatMixin, APIView):
+    @extend_schema(request=LobbySettingsSerializer, responses={
+        200: envelope("LobbySettingsResponse", LobbyDetailSerializer()), **error_responses(400, 403, 404, 409, 500),
+    }, examples=[OpenApiExample(
+        "Update turn timeout", value={"player_id": 1, "settings": {"turn_timeout": 45}},
+        request_only=True,
+    )])
     def patch(self, request, lobby_id):
         serializer = LobbySettingsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

@@ -1,8 +1,23 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Lobby, LobbyPlayer, Player, default_game_settings
 from .services import validate_game_settings
+
+
+class LobbyGameSettingsSchema(serializers.Serializer):
+    six_to_start = serializers.BooleanField(required=False)
+    extra_turn_on_six = serializers.BooleanField(required=False)
+    extra_turn_on_kill = serializers.BooleanField(required=False)
+    three_sixes_penalty = serializers.BooleanField(required=False)
+    exact_roll_to_finish = serializers.BooleanField(required=False)
+    safe_squares = serializers.ListField(
+        child=serializers.IntegerField(min_value=0, max_value=51), required=False,
+        help_text="Shared track positions. A boolean is also accepted on input to enable or disable defaults.",
+    )
+    turn_timeout = serializers.IntegerField(min_value=1, required=False, help_text="Seconds.")
+    disconnect_timeout = serializers.IntegerField(min_value=1, required=False, help_text="Seconds.")
 
 
 class PlayerReferenceSerializer(serializers.Serializer):
@@ -20,7 +35,7 @@ class LobbyReadySerializer(PlayerReferenceSerializer):
 class LobbyCreateSerializer(PlayerReferenceSerializer):
     lobby_type = serializers.ChoiceField(choices=Lobby.LobbyType.choices)
     max_players = serializers.IntegerField(min_value=2, max_value=4)
-    settings = serializers.JSONField(required=False, default=dict)
+    settings = extend_schema_field(LobbyGameSettingsSchema)(serializers.JSONField(required=False, default=dict))
 
     def validate_settings(self, value):
         if not isinstance(value, dict):
@@ -41,7 +56,7 @@ class LobbyCreateSerializer(PlayerReferenceSerializer):
 class LobbySettingsSerializer(PlayerReferenceSerializer):
     lobby_type = serializers.ChoiceField(choices=Lobby.LobbyType.choices, required=False)
     max_players = serializers.IntegerField(min_value=2, max_value=4, required=False)
-    settings = serializers.JSONField(required=False)
+    settings = extend_schema_field(LobbyGameSettingsSchema)(serializers.JSONField(required=False))
 
     validate_settings = LobbyCreateSerializer.validate_settings
 
@@ -58,7 +73,7 @@ class PlayerDisplaySerializer(serializers.ModelSerializer):
         model = Player
         fields = ("id", "display_name")
 
-    def get_display_name(self, player):
+    def get_display_name(self, player) -> str:
         return player.username or f"Player {player.pk}"
 
 
@@ -70,7 +85,7 @@ class LobbyPlayerSerializer(serializers.ModelSerializer):
         model = LobbyPlayer
         fields = ("player_id", "display_name", "seat_number", "color", "is_ready", "connection_status")
 
-    def get_display_name(self, member):
+    def get_display_name(self, member) -> str:
         return member.player.username or f"Player {member.player_id}"
 
 
@@ -79,16 +94,17 @@ class LobbyDetailSerializer(serializers.ModelSerializer):
     players = LobbyPlayerSerializer(source="lobby_players", many=True, read_only=True)
     current_player_count = serializers.SerializerMethodField()
     available_seats = serializers.SerializerMethodField()
+    settings = extend_schema_field(LobbyGameSettingsSchema)(serializers.JSONField(read_only=True))
 
     class Meta:
         model = Lobby
         fields = ("id", "lobby_code", "host", "status", "lobby_type", "max_players",
                   "current_player_count", "available_seats", "settings", "players", "created_at")
 
-    def get_current_player_count(self, lobby):
+    def get_current_player_count(self, lobby) -> int:
         return len(lobby.lobby_players.all())
 
-    def get_available_seats(self, lobby):
+    def get_available_seats(self, lobby) -> int:
         return max(0, lobby.max_players - self.get_current_player_count(lobby))
 
 
@@ -102,8 +118,8 @@ class PublicLobbySerializer(serializers.ModelSerializer):
         fields = ("id", "lobby_code", "host_display_name", "current_player_count",
                   "max_players", "available_seats", "created_at")
 
-    def get_host_display_name(self, lobby):
+    def get_host_display_name(self, lobby) -> str:
         return lobby.host.username or f"Player {lobby.host_id}"
 
-    def get_available_seats(self, lobby):
+    def get_available_seats(self, lobby) -> int:
         return lobby.max_players - lobby.current_player_count

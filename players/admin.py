@@ -11,7 +11,7 @@ class PlayerAdmin(admin.ModelAdmin):
 
 @admin.register(Lobby)
 class LobbyAdmin(admin.ModelAdmin):
-    list_display = ("lobby_code", "host", "status", "lobby_type", "max_players", "created_at")
+    list_display = ("id", "lobby_code", "host", "status", "lobby_type", "max_players", "created_at")
     list_filter = ("status", "lobby_type")
     search_fields = ("lobby_code", "host__username")
     list_select_related = ("host",)

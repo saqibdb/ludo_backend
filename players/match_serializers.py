@@ -1,8 +1,9 @@
 """Read-only representations for match snapshots and history."""
 
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 
-from .lobby_serializers import PlayerDisplaySerializer
+from .lobby_serializers import LobbyGameSettingsSchema, PlayerDisplaySerializer
 from .models import Match, MatchMove, MatchPlayer, MatchToken, MatchTurn
 
 
@@ -36,6 +37,7 @@ class MatchSnapshotSerializer(serializers.ModelSerializer):
     winner = PlayerDisplaySerializer(read_only=True, allow_null=True)
     active_turn = serializers.SerializerMethodField()
     latest_dice = serializers.SerializerMethodField()
+    game_settings = extend_schema_field(LobbyGameSettingsSchema)(serializers.JSONField(read_only=True))
 
     class Meta:
         model = Match
@@ -43,12 +45,14 @@ class MatchSnapshotSerializer(serializers.ModelSerializer):
                   "version", "started_at", "finished_at", "players", "active_turn", "latest_dice")
         read_only_fields = fields
 
+    @extend_schema_field(MatchTurnSerializer(allow_null=True))
     def get_active_turn(self, match):
         turn = match.turns.filter(status__in=(
             MatchTurn.Status.WAITING_FOR_ROLL, MatchTurn.Status.WAITING_FOR_MOVE,
         )).first()
         return MatchTurnSerializer(turn).data if turn else None
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_latest_dice(self, match):
         return match.turns.exclude(dice_value__isnull=True).order_by("-turn_number").values_list("dice_value", flat=True).first()
 
@@ -66,6 +70,10 @@ class MatchMoveSerializer(serializers.ModelSerializer):
                   "from_position", "to_position", "move_type", "captured_token", "created_at")
         read_only_fields = fields
 
+    @extend_schema_field(serializers.DictField(
+        child=serializers.JSONField(), allow_null=True,
+        help_text="Captured token ID, match-player ID and token number, or null.",
+    ))
     def get_captured_token(self, move):
         if not move.captured_token_id:
             return None

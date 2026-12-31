@@ -1,4 +1,5 @@
 from django.db.models import Count, F
+from drf_spectacular.utils import extend_schema
 from rest_framework.views import APIView
 
 from .api_responses import ResponseFormatMixin, success_response
@@ -6,6 +7,7 @@ from .lobby_serializers import PlayerReferenceSerializer
 from .lobby_views import LobbyPagination
 from .match_serializers import MatchHistorySerializer, MatchMoveSerializer, MatchSnapshotSerializer
 from .models import Lobby, Match, MatchPlayer
+from .openapi import PAGINATION_QUERY, PLAYER_QUERY, envelope, error_responses
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from .services import prepare_rematch
@@ -18,12 +20,19 @@ def public_match(match_id):
 
 
 class PublicMatchDetailView(ResponseFormatMixin, APIView):
+    @extend_schema(responses={
+        200: envelope("MatchDetailResponse", MatchSnapshotSerializer()), **error_responses(404, 500),
+    })
     def get(self, request, match_id):
         match = public_match(match_id)
         return success_response(MatchSnapshotSerializer(match).data, "Match retrieved successfully.")
 
 
 class PublicMatchHistoryView(ResponseFormatMixin, APIView):
+    @extend_schema(parameters=[PLAYER_QUERY, *PAGINATION_QUERY], responses={
+        200: envelope("MatchHistoryResponse", MatchHistorySerializer(many=True), paginated=True),
+        **error_responses(400, 404, 500),
+    })
     def get(self, request):
         player = PlayerReferenceSerializer(data=request.query_params)
         player.is_valid(raise_exception=True)
@@ -41,6 +50,10 @@ class PublicMatchHistoryView(ResponseFormatMixin, APIView):
 
 
 class PublicMatchMovesView(ResponseFormatMixin, APIView):
+    @extend_schema(parameters=PAGINATION_QUERY, responses={
+        200: envelope("MatchMovesResponse", MatchMoveSerializer(many=True), paginated=True),
+        **error_responses(404, 500),
+    })
     def get(self, request, match_id):
         match = public_match(match_id)
         moves = match.moves.select_related("turn", "player__user", "token", "captured_token").order_by("move_number")
@@ -52,6 +65,10 @@ class PublicMatchMovesView(ResponseFormatMixin, APIView):
 
 
 class MatchRematchView(ResponseFormatMixin, APIView):
+    @extend_schema(request=PlayerReferenceSerializer, responses={
+        201: envelope("MatchRematchResponse", MatchSnapshotSerializer()),
+        **error_responses(400, 403, 404, 409, 500),
+    })
     def post(self, request, match_id):
         serializer = PlayerReferenceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
