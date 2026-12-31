@@ -5,7 +5,7 @@ from .models import Lobby, LobbyPlayer, Match, MatchEvent, MatchMove, MatchPlaye
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ("id", "username", "email")
+    list_display = ("id", "username", "deviceid", "email")
     search_fields = ("username", "email")
 
 
